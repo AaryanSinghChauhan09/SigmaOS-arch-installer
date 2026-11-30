@@ -1,0 +1,1 @@
+/home/aaryansinghchauhan/sigmaos-work/SigmaOS-arch-installer/target/debug/sigmaos-arch-installer: /home/aaryansinghchauhan/sigmaos-work/SigmaOS-arch-installer/src/lib.rs /home/aaryansinghchauhan/sigmaos-work/SigmaOS-arch-installer/src/main.rs

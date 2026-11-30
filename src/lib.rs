@@ -1,0 +1,351 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! SigmaOS-arch-installer: Arch Linux installer
+//!
+//! Installation configuration and orchestration for Arch Linux.
+
+#![forbid(unsafe_code)]
+
+use std::fmt;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum FilesystemType {
+    Ext4,
+    Btrfs,
+    Xfs,
+    Reiserfs,
+    F2fs,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Bootloader {
+    SystemdBoot,
+    Grub,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum DesktopEnvironment {
+    None,
+    Gnome,
+    Plasma,
+    Xfce,
+    I3,
+    Hyprland,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct DiskConfig {
+    pub device: String,
+    pub filesystem: FilesystemType,
+    pub mount_point: String,
+    pub size_mb: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct NetworkConfig {
+    pub interface: String,
+    pub ip_type: String,
+    pub ip_address: Option<String>,
+    pub gateway: Option<String>,
+    pub dns: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct InstallConfig {
+    pub hostname: String,
+    pub username: String,
+    pub disk_configs: Vec<DiskConfig>,
+    pub network_config: NetworkConfig,
+    pub bootloader: Bootloader,
+    pub desktop_environment: DesktopEnvironment,
+    pub extra_packages: Vec<String>,
+    pub locale: String,
+    pub timezone: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstallerError {
+    EmptyHostname,
+    EmptyUsername,
+    EmptyDiskDevice,
+    EmptyMountPoint,
+    EmptyNetworkInterface,
+}
+
+impl fmt::Display for InstallerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyHostname => write!(f, "hostname must not be empty"),
+            Self::EmptyUsername => write!(f, "username must not be empty"),
+            Self::EmptyDiskDevice => write!(f, "disk device must not be empty"),
+            Self::EmptyMountPoint => write!(f, "mount point must not be empty"),
+            Self::EmptyNetworkInterface => write!(f, "network interface must not be empty"),
+        }
+    }
+}
+
+impl std::error::Error for InstallerError {}
+
+pub struct Installer {
+    config: Option<InstallConfig>,
+}
+
+impl Installer {
+    pub fn new() -> Self {
+        Self { config: None }
+    }
+
+    pub fn set_config(&mut self, config: InstallConfig) -> Result<(), InstallerError> {
+        if config.hostname.trim().is_empty() {
+            return Err(InstallerError::EmptyHostname);
+        }
+        if config.username.trim().is_empty() {
+            return Err(InstallerError::EmptyUsername);
+        }
+        for disk in &config.disk_configs {
+            if disk.device.trim().is_empty() {
+                return Err(InstallerError::EmptyDiskDevice);
+            }
+            if disk.mount_point.trim().is_empty() {
+                return Err(InstallerError::EmptyMountPoint);
+            }
+        }
+        if config.network_config.interface.trim().is_empty() {
+            return Err(InstallerError::EmptyNetworkInterface);
+        }
+        self.config = Some(config);
+        Ok(())
+    }
+
+    pub fn get_config(&self) -> Option<&InstallConfig> {
+        self.config.as_ref()
+    }
+
+    pub fn config_display(&self) -> String {
+        if let Some(ref cfg) = self.config {
+            format!(
+                "hostname: {}\nusername: {}\ndisks: {}\nnetwork: {} ({})\nbootloader: {:?}\ndesktop: {:?}\npackages: {}\nlocale: {}\ntimezone: {}",
+                cfg.hostname,
+                cfg.username,
+                cfg.disk_configs.len(),
+                cfg.network_config.interface,
+                cfg.network_config.ip_type,
+                cfg.bootloader,
+                cfg.desktop_environment,
+                cfg.extra_packages.len(),
+                cfg.locale,
+                cfg.timezone
+            )
+        } else {
+            "no config loaded".into()
+        }
+    }
+
+    pub fn has_config(&self) -> bool {
+        self.config.is_some()
+    }
+
+    pub fn validate(&self) -> Result<(), InstallerError> {
+        if let Some(ref cfg) = self.config {
+            if cfg.hostname.trim().is_empty() {
+                return Err(InstallerError::EmptyHostname);
+            }
+            if cfg.username.trim().is_empty() {
+                return Err(InstallerError::EmptyUsername);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn add_disk(&mut self, disk: DiskConfig) -> Result<(), InstallerError> {
+        if self.config.is_none() {
+            return Err(InstallerError::EmptyUsername);
+        }
+        if let Some(ref mut cfg) = self.config {
+            if disk.device.trim().is_empty() {
+                return Err(InstallerError::EmptyDiskDevice);
+            }
+            if disk.mount_point.trim().is_empty() {
+                return Err(InstallerError::EmptyMountPoint);
+            }
+            cfg.disk_configs.push(disk);
+        }
+        Ok(())
+    }
+
+    pub fn set_network(&mut self, network: NetworkConfig) -> Result<(), InstallerError> {
+        if self.config.is_none() {
+            return Err(InstallerError::EmptyUsername);
+        }
+        if network.interface.trim().is_empty() {
+            return Err(InstallerError::EmptyNetworkInterface);
+        }
+        if let Some(ref mut cfg) = self.config {
+            cfg.network_config = network;
+        }
+        Ok(())
+    }
+
+    pub fn set_bootloader(&mut self, bootloader: Bootloader) {
+        if let Some(ref mut cfg) = self.config {
+            cfg.bootloader = bootloader;
+        }
+    }
+
+    pub fn set_desktop(&mut self, desktop: DesktopEnvironment) {
+        if let Some(ref mut cfg) = self.config {
+            cfg.desktop_environment = desktop;
+        }
+    }
+
+    pub fn add_package(&mut self, package: String) {
+        if let Some(ref mut cfg) = self.config {
+            cfg.extra_packages.push(package);
+        }
+    }
+
+    pub fn set_locale(&mut self, locale: String) {
+        if let Some(ref mut cfg) = self.config {
+            cfg.locale = locale;
+        }
+    }
+
+    pub fn set_timezone(&mut self, timezone: String) {
+        if let Some(ref mut cfg) = self.config {
+            cfg.timezone = timezone;
+        }
+    }
+
+    pub fn state_path() -> PathBuf {
+        if let Ok(p) = std::env::var("SIGMAOS_ARCH_INSTALLER_FILE") {
+            return PathBuf::from(p);
+        }
+        let base = std::env::var("XDG_STATE_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| {
+                let mut p = std::env::var("HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/tmp"));
+                p.push(".local/state");
+                p
+            });
+        base.join("sigmaos/arch-installer.json")
+    }
+
+    pub fn save_to(&self, path: &PathBuf) -> Result<(), String> {
+        if let Some(ref cfg) = self.config {
+            let j = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
+            if let Some(p) = path.parent() {
+                std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(path, j).map_err(|e| e.to_string())
+        } else {
+            Err("no configuration to save".into())
+        }
+    }
+
+    pub fn load_from(path: &PathBuf) -> Result<Self, String> {
+        let txt = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let cfg: InstallConfig = serde_json::from_str(&txt).map_err(|e| e.to_string())?;
+        Ok(Self { config: Some(cfg) })
+    }
+}
+
+impl Default for Installer {
+    fn default() -> Self { Self::new() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_create() {
+        let i = Installer::new();
+        assert!(!i.has_config());
+    }
+
+    #[test]
+    fn test_set_config() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "user".into(),
+            disk_configs: vec![DiskConfig {
+                device: "/dev/sda".into(),
+                filesystem: FilesystemType::Ext4,
+                mount_point: "/".into(),
+                size_mb: None,
+            }],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        i.set_config(cfg).unwrap();
+        assert!(i.has_config());
+    }
+
+    #[test]
+    fn test_empty_hostname_rejected() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "".into(),
+            username: "user".into(),
+            disk_configs: vec![],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        assert!(i.set_config(cfg).is_err());
+    }
+
+    #[test]
+    fn test_persistence() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "user".into(),
+            disk_configs: vec![DiskConfig {
+                device: "/dev/sda".into(),
+                filesystem: FilesystemType::Ext4,
+                mount_point: "/".into(),
+                size_mb: None,
+            }],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        i.set_config(cfg).unwrap();
+        let path = PathBuf::from("/tmp/test-installer.json");
+        i.save_to(&path).unwrap();
+        let i2 = Installer::load_from(&path).unwrap();
+        assert!(i2.has_config());
+        std::fs::remove_file(path).ok();
+    }
+}

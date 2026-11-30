@@ -1,0 +1,4 @@
+name = "SigmaOS-arch-installer"
+description = "Arch Linux installer configuration and orchestration"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
