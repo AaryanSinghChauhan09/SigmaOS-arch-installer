@@ -348,4 +348,201 @@ mod tests {
         assert!(i2.has_config());
         std::fs::remove_file(path).ok();
     }
+
+    #[test]
+    fn test_empty_username_rejected() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "".into(),
+            disk_configs: vec![],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        assert!(i.set_config(cfg).is_err());
+    }
+
+    #[test]
+    fn test_empty_disk_device_rejected() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "user".into(),
+            disk_configs: vec![DiskConfig {
+                device: "".into(),
+                filesystem: FilesystemType::Ext4,
+                mount_point: "/".into(),
+                size_mb: None,
+            }],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        assert!(i.set_config(cfg).is_err());
+    }
+
+    #[test]
+    fn test_empty_network_interface_rejected() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "user".into(),
+            disk_configs: vec![],
+            network_config: NetworkConfig {
+                interface: "".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        assert!(i.set_config(cfg).is_err());
+    }
+
+    #[test]
+    fn test_config_display() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "user".into(),
+            disk_configs: vec![DiskConfig {
+                device: "/dev/sda".into(),
+                filesystem: FilesystemType::Ext4,
+                mount_point: "/".into(),
+                size_mb: None,
+            }],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec!["vim".into()],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        i.set_config(cfg).unwrap();
+        let display = i.config_display();
+        assert!(display.contains("sigmaos"));
+        assert!(display.contains("user"));
+        assert!(display.contains("eth0"));
+    }
+
+    #[test]
+    fn test_add_disk() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "user".into(),
+            disk_configs: vec![],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        i.set_config(cfg).unwrap();
+        i.add_disk(DiskConfig {
+            device: "/dev/sdb".into(),
+            filesystem: FilesystemType::Btrfs,
+            mount_point: "/home".into(),
+            size_mb: Some(102400),
+        }).unwrap();
+        assert_eq!(i.get_config().unwrap().disk_configs.len(), 1);
+    }
+
+    #[test]
+    fn test_add_package() {
+        let mut i = Installer::new();
+        let cfg = InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "user".into(),
+            disk_configs: vec![],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        };
+        i.set_config(cfg).unwrap();
+        i.add_package("git".into());
+        i.add_package("curl".into());
+        assert_eq!(i.get_config().unwrap().extra_packages.len(), 2);
+    }
+
+    #[test]
+    fn test_filesystem_types() {
+        let types = vec![
+            FilesystemType::Ext4,
+            FilesystemType::Btrfs,
+            FilesystemType::Xfs,
+            FilesystemType::Reiserfs,
+            FilesystemType::F2fs,
+        ];
+        assert_eq!(types.len(), 5);
+    }
+
+    #[test]
+    fn test_bootloader_types() {
+        let types = vec![
+            Bootloader::SystemdBoot,
+            Bootloader::Grub,
+            Bootloader::None,
+        ];
+        assert_eq!(types.len(), 3);
+    }
+
+    #[test]
+    fn test_desktop_environments() {
+        let types = vec![
+            DesktopEnvironment::None,
+            DesktopEnvironment::Gnome,
+            DesktopEnvironment::Plasma,
+            DesktopEnvironment::Xfce,
+            DesktopEnvironment::I3,
+            DesktopEnvironment::Hyprland,
+        ];
+        assert_eq!(types.len(), 6);
+    }
 }
