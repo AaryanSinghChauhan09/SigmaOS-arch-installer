@@ -313,7 +313,20 @@ impl Installer {
             if let Some(p) = path.parent() {
                 std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
             }
-            std::fs::write(path, j).map_err(|e| e.to_string())
+            // Atomic write: temp file in the same directory, then rename, so
+            // a crash mid-write cannot leave a truncated state file.
+            // Owner-only permissions — config may contain user details.
+            let mut tmp = path.clone().into_os_string();
+            tmp.push(".tmp");
+            let tmp = PathBuf::from(tmp);
+            std::fs::write(&tmp, j).map_err(|e| e.to_string())?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))
+                    .map_err(|e| e.to_string())?;
+            }
+            std::fs::rename(&tmp, path).map_err(|e| e.to_string())
         } else {
             Err("no configuration to save".into())
         }
@@ -701,5 +714,45 @@ mod tests {
             }),
             Err(InstallerError::NoConfig)
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_state_file_owner_only_permissions_aaa() {
+        // Arrange
+        let mut i = Installer::new();
+        i.set_config(InstallConfig {
+            hostname: "sigmaos".into(),
+            username: "user".into(),
+            disk_configs: vec![],
+            network_config: NetworkConfig {
+                interface: "eth0".into(),
+                ip_type: "dhcp".into(),
+                ip_address: None,
+                gateway: None,
+                dns: vec![],
+            },
+            bootloader: Bootloader::SystemdBoot,
+            desktop_environment: DesktopEnvironment::None,
+            extra_packages: vec![],
+            locale: "en_US.UTF-8".into(),
+            timezone: "UTC".into(),
+        })
+        .unwrap();
+        let path = PathBuf::from(format!(
+            "/tmp/test-installer-mode-{}.json",
+            std::process::id()
+        ));
+        // Act
+        i.save_to(&path).unwrap();
+        // Assert — state files must not be world-readable.
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        std::fs::remove_file(&path).ok();
+        assert_eq!(mode, 0o600);
+        // No stray temp file may remain after the atomic rename.
+        let mut tmp = path.clone().into_os_string();
+        tmp.push(".tmp");
+        assert!(!PathBuf::from(tmp).exists());
     }
 }
