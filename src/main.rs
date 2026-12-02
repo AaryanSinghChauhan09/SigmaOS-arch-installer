@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS Arch Installer CLI
 
-use arch_installer::{Bootloader, DesktopEnvironment, DiskConfig, FilesystemType, InstallConfig, Installer, NetworkConfig};
+use arch_installer::{
+    Bootloader, DesktopEnvironment, DiskConfig, FilesystemType, InstallConfig, Installer,
+    NetworkConfig,
+};
 use std::path::PathBuf;
 use std::process::exit;
 
@@ -41,38 +44,6 @@ fn usage() -> ! {
     exit(2);
 }
 
-fn parse_filesystem(s: &str) -> FilesystemType {
-    match s.to_lowercase().as_str() {
-        "ext4" => FilesystemType::Ext4,
-        "btrfs" => FilesystemType::Btrfs,
-        "xfs" => FilesystemType::Xfs,
-        "reiserfs" => FilesystemType::Reiserfs,
-        "f2fs" => FilesystemType::F2fs,
-        _ => FilesystemType::Ext4,
-    }
-}
-
-fn parse_bootloader(s: &str) -> Bootloader {
-    match s.to_lowercase().as_str() {
-        "systemd-boot" => Bootloader::SystemdBoot,
-        "grub" => Bootloader::Grub,
-        "none" => Bootloader::None,
-        _ => Bootloader::SystemdBoot,
-    }
-}
-
-fn parse_desktop(s: &str) -> DesktopEnvironment {
-    match s.to_lowercase().as_str() {
-        "none" => DesktopEnvironment::None,
-        "gnome" => DesktopEnvironment::Gnome,
-        "plasma" => DesktopEnvironment::Plasma,
-        "xfce" => DesktopEnvironment::Xfce,
-        "i3" => DesktopEnvironment::I3,
-        "hyprland" => DesktopEnvironment::Hyprland,
-        _ => DesktopEnvironment::None,
-    }
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
@@ -83,7 +54,9 @@ fn main() {
         match args[0].as_str() {
             "init-config" => {
                 if args.len() != 3 {
-                    return Err("usage: sigmaos-arch-installer init-config <hostname> <username>".into());
+                    return Err(
+                        "usage: sigmaos-arch-installer init-config <hostname> <username>".into(),
+                    );
                 }
                 let cfg = InstallConfig {
                     hostname: args[1].clone(),
@@ -103,66 +76,103 @@ fn main() {
                     timezone: "UTC".into(),
                 };
                 installer.set_config(cfg).map_err(|e| e.to_string())?;
-                println!("initialized config: hostname={}, username={}", args[1], args[2]);
+                save(&installer)?;
+                println!(
+                    "initialized config: hostname={}, username={}",
+                    args[1], args[2]
+                );
             }
             "add-disk" => {
                 if args.len() != 4 {
-                    return Err("usage: sigmaos-arch-installer add-disk <device> <mount> <fs>".into());
+                    return Err(
+                        "usage: sigmaos-arch-installer add-disk <device> <mount> <fs>".into(),
+                    );
                 }
-                installer.add_disk(DiskConfig {
-                    device: args[1].clone(),
-                    filesystem: parse_filesystem(&args[3]),
-                    mount_point: args[2].clone(),
-                    size_mb: None,
-                }).map_err(|e| e.to_string())?;
+                installer
+                    .add_disk(DiskConfig {
+                        device: args[1].clone(),
+                        filesystem: FilesystemType::parse(&args[3])?,
+                        mount_point: args[2].clone(),
+                        size_mb: None,
+                    })
+                    .map_err(|e| e.to_string())?;
+                save(&installer)?;
                 println!("added disk: {} mounted at {}", args[1], args[2]);
             }
             "set-network" => {
                 if args.len() != 3 {
-                    return Err("usage: sigmaos-arch-installer set-network <interface> <type>".into());
+                    return Err(
+                        "usage: sigmaos-arch-installer set-network <interface> <type>".into(),
+                    );
                 }
-                installer.set_network(NetworkConfig {
-                    interface: args[1].clone(),
-                    ip_type: args[2].clone(),
-                    ip_address: None,
-                    gateway: None,
-                    dns: vec![],
-                }).map_err(|e| e.to_string())?;
+                match args[2].to_lowercase().as_str() {
+                    "dhcp" | "static" => {}
+                    other => {
+                        return Err(format!(
+                            "unknown network type '{other}' (expected: dhcp, static)"
+                        ))
+                    }
+                }
+                installer
+                    .set_network(NetworkConfig {
+                        interface: args[1].clone(),
+                        ip_type: args[2].clone(),
+                        ip_address: None,
+                        gateway: None,
+                        dns: vec![],
+                    })
+                    .map_err(|e| e.to_string())?;
+                save(&installer)?;
                 println!("set network: {} ({})", args[1], args[2]);
             }
             "set-bootloader" => {
                 if args.len() != 2 {
                     return Err("usage: sigmaos-arch-installer set-bootloader <bootloader>".into());
                 }
-                installer.set_bootloader(parse_bootloader(&args[1]));
-                println!("set bootloader: {:?}", args[1]);
+                installer
+                    .set_bootloader(Bootloader::parse(&args[1])?)
+                    .map_err(|e| e.to_string())?;
+                save(&installer)?;
+                println!("set bootloader: {}", args[1]);
             }
             "set-desktop" => {
                 if args.len() != 2 {
                     return Err("usage: sigmaos-arch-installer set-desktop <desktop>".into());
                 }
-                installer.set_desktop(parse_desktop(&args[1]));
-                println!("set desktop: {:?}", args[1]);
+                installer
+                    .set_desktop(DesktopEnvironment::parse(&args[1])?)
+                    .map_err(|e| e.to_string())?;
+                save(&installer)?;
+                println!("set desktop: {}", args[1]);
             }
             "add-package" => {
                 if args.len() != 2 {
                     return Err("usage: sigmaos-arch-installer add-package <package>".into());
                 }
-                installer.add_package(args[1].clone());
+                installer
+                    .add_package(args[1].clone())
+                    .map_err(|e| e.to_string())?;
+                save(&installer)?;
                 println!("added package: {}", args[1]);
             }
             "set-locale" => {
                 if args.len() != 2 {
                     return Err("usage: sigmaos-arch-installer set-locale <locale>".into());
                 }
-                installer.set_locale(args[1].clone());
+                installer
+                    .set_locale(args[1].clone())
+                    .map_err(|e| e.to_string())?;
+                save(&installer)?;
                 println!("set locale: {}", args[1]);
             }
             "set-timezone" => {
                 if args.len() != 2 {
                     return Err("usage: sigmaos-arch-installer set-timezone <timezone>".into());
                 }
-                installer.set_timezone(args[1].clone());
+                installer
+                    .set_timezone(args[1].clone())
+                    .map_err(|e| e.to_string())?;
+                save(&installer)?;
                 println!("set timezone: {}", args[1]);
             }
             "show-config" => {

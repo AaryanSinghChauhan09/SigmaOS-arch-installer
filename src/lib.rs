@@ -64,23 +64,73 @@ pub struct InstallConfig {
     pub timezone: String,
 }
 
+impl FilesystemType {
+    /// Parse a filesystem name, rejecting unknown values instead of
+    /// silently substituting a default.
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s.to_lowercase().as_str() {
+            "ext4" => Ok(Self::Ext4),
+            "btrfs" => Ok(Self::Btrfs),
+            "xfs" => Ok(Self::Xfs),
+            "reiserfs" => Ok(Self::Reiserfs),
+            "f2fs" => Ok(Self::F2fs),
+            other => Err(format!(
+                "unknown filesystem '{other}' (expected: ext4, btrfs, xfs, reiserfs, f2fs)"
+            )),
+        }
+    }
+}
+
+impl Bootloader {
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s.to_lowercase().as_str() {
+            "systemd-boot" => Ok(Self::SystemdBoot),
+            "grub" => Ok(Self::Grub),
+            "none" => Ok(Self::None),
+            other => Err(format!(
+                "unknown bootloader '{other}' (expected: systemd-boot, grub, none)"
+            )),
+        }
+    }
+}
+
+impl DesktopEnvironment {
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s.to_lowercase().as_str() {
+            "none" => Ok(Self::None),
+            "gnome" => Ok(Self::Gnome),
+            "plasma" => Ok(Self::Plasma),
+            "xfce" => Ok(Self::Xfce),
+            "i3" => Ok(Self::I3),
+            "hyprland" => Ok(Self::Hyprland),
+            other => Err(format!(
+                "unknown desktop '{other}' (expected: none, gnome, plasma, xfce, i3, hyprland)"
+            )),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InstallerError {
+    NoConfig,
     EmptyHostname,
     EmptyUsername,
     EmptyDiskDevice,
     EmptyMountPoint,
     EmptyNetworkInterface,
+    EmptyValue,
 }
 
 impl fmt::Display for InstallerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::NoConfig => write!(f, "no configuration loaded — run init-config first"),
             Self::EmptyHostname => write!(f, "hostname must not be empty"),
             Self::EmptyUsername => write!(f, "username must not be empty"),
             Self::EmptyDiskDevice => write!(f, "disk device must not be empty"),
             Self::EmptyMountPoint => write!(f, "mount point must not be empty"),
             Self::EmptyNetworkInterface => write!(f, "network interface must not be empty"),
+            Self::EmptyValue => write!(f, "value must not be empty"),
         }
     }
 }
@@ -160,7 +210,7 @@ impl Installer {
 
     pub fn add_disk(&mut self, disk: DiskConfig) -> Result<(), InstallerError> {
         if self.config.is_none() {
-            return Err(InstallerError::EmptyUsername);
+            return Err(InstallerError::NoConfig);
         }
         if let Some(ref mut cfg) = self.config {
             if disk.device.trim().is_empty() {
@@ -176,7 +226,7 @@ impl Installer {
 
     pub fn set_network(&mut self, network: NetworkConfig) -> Result<(), InstallerError> {
         if self.config.is_none() {
-            return Err(InstallerError::EmptyUsername);
+            return Err(InstallerError::NoConfig);
         }
         if network.interface.trim().is_empty() {
             return Err(InstallerError::EmptyNetworkInterface);
@@ -187,33 +237,57 @@ impl Installer {
         Ok(())
     }
 
-    pub fn set_bootloader(&mut self, bootloader: Bootloader) {
+    pub fn set_bootloader(&mut self, bootloader: Bootloader) -> Result<(), InstallerError> {
         if let Some(ref mut cfg) = self.config {
             cfg.bootloader = bootloader;
+            Ok(())
+        } else {
+            Err(InstallerError::NoConfig)
         }
     }
 
-    pub fn set_desktop(&mut self, desktop: DesktopEnvironment) {
+    pub fn set_desktop(&mut self, desktop: DesktopEnvironment) -> Result<(), InstallerError> {
         if let Some(ref mut cfg) = self.config {
             cfg.desktop_environment = desktop;
+            Ok(())
+        } else {
+            Err(InstallerError::NoConfig)
         }
     }
 
-    pub fn add_package(&mut self, package: String) {
+    pub fn add_package(&mut self, package: String) -> Result<(), InstallerError> {
+        if package.trim().is_empty() {
+            return Err(InstallerError::EmptyValue);
+        }
         if let Some(ref mut cfg) = self.config {
             cfg.extra_packages.push(package);
+            Ok(())
+        } else {
+            Err(InstallerError::NoConfig)
         }
     }
 
-    pub fn set_locale(&mut self, locale: String) {
+    pub fn set_locale(&mut self, locale: String) -> Result<(), InstallerError> {
+        if locale.trim().is_empty() {
+            return Err(InstallerError::EmptyValue);
+        }
         if let Some(ref mut cfg) = self.config {
             cfg.locale = locale;
+            Ok(())
+        } else {
+            Err(InstallerError::NoConfig)
         }
     }
 
-    pub fn set_timezone(&mut self, timezone: String) {
+    pub fn set_timezone(&mut self, timezone: String) -> Result<(), InstallerError> {
+        if timezone.trim().is_empty() {
+            return Err(InstallerError::EmptyValue);
+        }
         if let Some(ref mut cfg) = self.config {
             cfg.timezone = timezone;
+            Ok(())
+        } else {
+            Err(InstallerError::NoConfig)
         }
     }
 
@@ -224,7 +298,9 @@ impl Installer {
         let base = std::env::var("XDG_STATE_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|_| {
-                let mut p = std::env::var("HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/tmp"));
+                let mut p = std::env::var("HOME")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|_| PathBuf::from("/tmp"));
                 p.push(".local/state");
                 p
             });
@@ -251,7 +327,9 @@ impl Installer {
 }
 
 impl Default for Installer {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[cfg(test)]
@@ -481,7 +559,8 @@ mod tests {
             filesystem: FilesystemType::Btrfs,
             mount_point: "/home".into(),
             size_mb: Some(102400),
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(i.get_config().unwrap().disk_configs.len(), 1);
     }
 
@@ -506,14 +585,14 @@ mod tests {
             timezone: "UTC".into(),
         };
         i.set_config(cfg).unwrap();
-        i.add_package("git".into());
-        i.add_package("curl".into());
+        i.add_package("git".into()).unwrap();
+        i.add_package("curl".into()).unwrap();
         assert_eq!(i.get_config().unwrap().extra_packages.len(), 2);
     }
 
     #[test]
     fn test_filesystem_types() {
-        let types = vec![
+        let types = [
             FilesystemType::Ext4,
             FilesystemType::Btrfs,
             FilesystemType::Xfs,
@@ -525,17 +604,13 @@ mod tests {
 
     #[test]
     fn test_bootloader_types() {
-        let types = vec![
-            Bootloader::SystemdBoot,
-            Bootloader::Grub,
-            Bootloader::None,
-        ];
+        let types = [Bootloader::SystemdBoot, Bootloader::Grub, Bootloader::None];
         assert_eq!(types.len(), 3);
     }
 
     #[test]
     fn test_desktop_environments() {
-        let types = vec![
+        let types = [
             DesktopEnvironment::None,
             DesktopEnvironment::Gnome,
             DesktopEnvironment::Plasma,
@@ -544,5 +619,87 @@ mod tests {
             DesktopEnvironment::Hyprland,
         ];
         assert_eq!(types.len(), 6);
+    }
+
+    #[test]
+    fn test_parse_filesystem_valid_case_insensitive_aaa() {
+        // Arrange / Act / Assert
+        assert_eq!(FilesystemType::parse("ext4").unwrap(), FilesystemType::Ext4);
+        assert_eq!(
+            FilesystemType::parse("BTRFS").unwrap(),
+            FilesystemType::Btrfs
+        );
+        assert_eq!(FilesystemType::parse("Xfs").unwrap(), FilesystemType::Xfs);
+        assert_eq!(
+            FilesystemType::parse("reiserfs").unwrap(),
+            FilesystemType::Reiserfs
+        );
+        assert_eq!(FilesystemType::parse("f2fs").unwrap(), FilesystemType::F2fs);
+    }
+
+    #[test]
+    fn test_parse_filesystem_rejects_unknown_aaa() {
+        // Arrange / Act / Assert — must not silently fall back to Ext4.
+        let err = FilesystemType::parse("zfs").unwrap_err();
+        assert!(err.contains("zfs"));
+        assert!(err.contains("ext4"));
+    }
+
+    #[test]
+    fn test_parse_bootloader_valid_and_rejects_unknown_aaa() {
+        assert_eq!(
+            Bootloader::parse("systemd-boot").unwrap(),
+            Bootloader::SystemdBoot
+        );
+        assert_eq!(Bootloader::parse("GRUB").unwrap(), Bootloader::Grub);
+        assert_eq!(Bootloader::parse("none").unwrap(), Bootloader::None);
+        let err = Bootloader::parse("lilo").unwrap_err();
+        assert!(err.contains("lilo"));
+        assert!(err.contains("grub"));
+    }
+
+    #[test]
+    fn test_parse_desktop_valid_and_rejects_unknown_aaa() {
+        assert_eq!(
+            DesktopEnvironment::parse("GNOME").unwrap(),
+            DesktopEnvironment::Gnome
+        );
+        assert_eq!(
+            DesktopEnvironment::parse("hyprland").unwrap(),
+            DesktopEnvironment::Hyprland
+        );
+        let err = DesktopEnvironment::parse("kde").unwrap_err();
+        assert!(err.contains("kde"));
+        assert!(err.contains("gnome"));
+    }
+
+    #[test]
+    fn test_mutators_without_config_fail_fast_aaa() {
+        // Arrange — no init-config has run.
+        let mut i = Installer::new();
+        // Act / Assert — previously these silently no-oped.
+        assert_eq!(
+            i.set_bootloader(Bootloader::Grub),
+            Err(InstallerError::NoConfig)
+        );
+        assert_eq!(
+            i.set_desktop(DesktopEnvironment::Gnome),
+            Err(InstallerError::NoConfig)
+        );
+        assert_eq!(i.add_package("vim".into()), Err(InstallerError::NoConfig));
+        assert_eq!(
+            i.set_locale("en_US.UTF-8".into()),
+            Err(InstallerError::NoConfig)
+        );
+        assert_eq!(i.set_timezone("UTC".into()), Err(InstallerError::NoConfig));
+        assert_eq!(
+            i.add_disk(DiskConfig {
+                device: "/dev/sda".into(),
+                filesystem: FilesystemType::Ext4,
+                mount_point: "/".into(),
+                size_mb: None,
+            }),
+            Err(InstallerError::NoConfig)
+        );
     }
 }
