@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SigmaOS Arch Installer CLI
+//! SigmaOS Installer Config CLI
 
-use arch_installer::{
+use installer_config::{
     Bootloader, DesktopEnvironment, DiskConfig, FilesystemType, InstallConfig, Installer,
     NetworkConfig,
 };
@@ -27,7 +27,7 @@ fn save(i: &Installer) -> Result<(), String> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: sigmaos-arch-installer <command> [args]");
+    eprintln!("usage: sigmaos-installer-config <command> [args]");
     eprintln!("commands:");
     eprintln!("  init-config <hostname> <username>");
     eprintln!("  add-disk <device> <mount> <fs>");
@@ -55,7 +55,7 @@ fn main() {
             "init-config" => {
                 if args.len() != 3 {
                     return Err(
-                        "usage: sigmaos-arch-installer init-config <hostname> <username>".into(),
+                        "usage: sigmaos-installer-config init-config <hostname> <username>".into(),
                     );
                 }
                 let cfg = InstallConfig {
@@ -85,7 +85,7 @@ fn main() {
             "add-disk" => {
                 if args.len() != 4 {
                     return Err(
-                        "usage: sigmaos-arch-installer add-disk <device> <mount> <fs>".into(),
+                        "usage: sigmaos-installer-config add-disk <device> <mount> <fs>".into(),
                     );
                 }
                 installer
@@ -102,7 +102,7 @@ fn main() {
             "set-network" => {
                 if args.len() != 3 {
                     return Err(
-                        "usage: sigmaos-arch-installer set-network <interface> <type>".into(),
+                        "usage: sigmaos-installer-config set-network <interface> <type>".into(),
                     );
                 }
                 match args[2].to_lowercase().as_str() {
@@ -127,7 +127,7 @@ fn main() {
             }
             "set-bootloader" => {
                 if args.len() != 2 {
-                    return Err("usage: sigmaos-arch-installer set-bootloader <bootloader>".into());
+                    return Err("usage: sigmaos-installer-config set-bootloader <bootloader>".into());
                 }
                 installer
                     .set_bootloader(Bootloader::parse(&args[1])?)
@@ -137,7 +137,7 @@ fn main() {
             }
             "set-desktop" => {
                 if args.len() != 2 {
-                    return Err("usage: sigmaos-arch-installer set-desktop <desktop>".into());
+                    return Err("usage: sigmaos-installer-config set-desktop <desktop>".into());
                 }
                 installer
                     .set_desktop(DesktopEnvironment::parse(&args[1])?)
@@ -147,7 +147,7 @@ fn main() {
             }
             "add-package" => {
                 if args.len() != 2 {
-                    return Err("usage: sigmaos-arch-installer add-package <package>".into());
+                    return Err("usage: sigmaos-installer-config add-package <package>".into());
                 }
                 installer
                     .add_package(args[1].clone())
@@ -157,7 +157,7 @@ fn main() {
             }
             "set-locale" => {
                 if args.len() != 2 {
-                    return Err("usage: sigmaos-arch-installer set-locale <locale>".into());
+                    return Err("usage: sigmaos-installer-config set-locale <locale>".into());
                 }
                 installer
                     .set_locale(args[1].clone())
@@ -167,7 +167,7 @@ fn main() {
             }
             "set-timezone" => {
                 if args.len() != 2 {
-                    return Err("usage: sigmaos-arch-installer set-timezone <timezone>".into());
+                    return Err("usage: sigmaos-installer-config set-timezone <timezone>".into());
                 }
                 installer
                     .set_timezone(args[1].clone())
@@ -196,7 +196,7 @@ fn main() {
     match result {
         Ok(()) => {}
         Err(e) => {
-            eprintln!("sigmaos-arch-installer: {e}");
+            eprintln!("sigmaos-installer-config: {e}");
             if e.starts_with("unknown command") {
                 usage();
             }

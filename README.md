@@ -1,10 +1,10 @@
-# SigmaOS-arch-installer
+# SigmaOS-installer-config
 
-Arch Linux installer configuration and orchestration.
+SigmaOS installer configuration and orchestration.
 
 ## Description
 
-SigmaOS component for configuring and orchestrating Arch Linux installations. Provides CLI commands to set hostname, username, disk configuration, network settings, bootloader, desktop environment, and package selection.
+SigmaOS component for configuring and orchestrating SigmaOS installations. Provides CLI commands to set hostname, username, disk configuration, network settings, bootloader, desktop environment, and package selection.
 
 ## Features
 
@@ -14,35 +14,35 @@ SigmaOS component for configuring and orchestrating Arch Linux installations. Pr
 - Desktop environment selection (Gnome, Plasma, Xfce, i3, Hyprland)
 - Package selection
 - Locale and timezone configuration
-- JSON persistence at `$XDG_STATE_HOME/sigmaos/arch-installer.json`
+- JSON persistence at `$XDG_STATE_HOME/sigmaos/installer-config.json`
 
 ## Usage
 
 ```bash
 # Initialize config
-sigmaos-arch-installer init-config sigmaos user
+sigmaos-installer-config init-config sigmaos user
 
 # Add disk
-sigmaos-arch-installer add-disk /dev/sda / ext4
+sigmaos-installer-config add-disk /dev/sda / ext4
 
 # Set network
-sigmaos-arch-installer set-network eth0 dhcp
+sigmaos-installer-config set-network eth0 dhcp
 
 # Set bootloader
-sigmaos-arch-installer set-bootloader systemd-boot
+sigmaos-installer-config set-bootloader systemd-boot
 
 # Set desktop
-sigmaos-arch-installer set-desktop hyprland
+sigmaos-installer-config set-desktop hyprland
 
 # Show config
-sigmaos-arch-installer show-config
+sigmaos-installer-config show-config
 
 # Save config
-sigmaos-arch-installer save
+sigmaos-installer-config save
 ```
 
 ## See Also
 
 - [SigmaOS-pacman](https://github.com/AaryanSinghChauhan09/SigmaOS-pacman)
-- [SigmaOS-arch-repo-add](https://github.com/AaryanSinghChauhan09/SigmaOS-arch-repo-add)
+- [SigmaOS-sigmaos-repo-add](https://github.com/AaryanSinghChauhan09/SigmaOS-sigmaos-repo-add)
 - [SigmaOS-installer](https://github.com/AaryanSinghChauhan09/SigmaOS-installer)

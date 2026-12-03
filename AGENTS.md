@@ -1,4 +1,4 @@
-# AGENTS.md — SigmaOS-arch-installer
+# AGENTS.md — SigmaOS-installer-config
 
 Machine-readable rules for AI agents working in this repository.
 

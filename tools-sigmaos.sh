@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools-sigmaos.sh - SigmaOS interconnect script for SigmaOS-arch-installer
+# tools-sigmaos.sh - SigmaOS interconnect script for SigmaOS-installer-config
 
 set -euo pipefail
 

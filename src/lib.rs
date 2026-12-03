@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SigmaOS-arch-installer: Arch Linux installer
+//! SigmaOS-installer-config: SigmaOS installer
 //!
-//! Installation configuration and orchestration for Arch Linux.
+//! Installation configuration and orchestration for SigmaOS.
 
 #![forbid(unsafe_code)]
 
@@ -304,7 +304,7 @@ impl Installer {
                 p.push(".local/state");
                 p
             });
-        base.join("sigmaos/arch-installer.json")
+        base.join("sigmaos/installer-config.json")
     }
 
     pub fn save_to(&self, path: &PathBuf) -> Result<(), String> {

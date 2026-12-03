@@ -1,18 +1,18 @@
 [package]
-name = "SigmaOS-arch-installer"
+name = "SigmaOS-installer-config"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS arch-installer component - Arch Linux installer"
+description = "SigmaOS installer-config component - SigmaOS installer"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [lib]
-name = "arch_installer"
+name = "installer_config"
 path = "src/lib.rs"
 
 [[bin]]
-name = "sigmaos-arch-installer"
+name = "sigmaos-installer-config"
 path = "src/main.rs"
